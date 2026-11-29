@@ -14,10 +14,19 @@
   #pdfWrap { display: none; overflow: auto; text-align: center; padding: 12px 0; }
   #pdfWrap canvas { background: #fff; box-shadow: 0 0 6px rgba(0,0,0,.4); }
   body.dark #pdfWrap canvas { filter: invert(1) hue-rotate(180deg); }
+  #catalog { display: none; max-width: 800px; margin: 20px auto; padding: 0 16px; }
+  #catalog .tools { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+  #catalog input, #catalog select { padding: 8px; font-size: 16px; }
+  #catMsg { margin-bottom: 12px; opacity: .8; }
+  .card { border: 1px solid #888; border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .card h3 { margin: 0 0 4px; font-size: 18px; }
+  .card small { opacity: .7; }
+  .card button { padding: 8px 14px; font-size: 15px; }
 </style>
 </head>
 <body>
 <header>
+  <button id="libBtn">المكتبة</button>
   <input type="file" id="file" accept=".txt,.pdf" multiple>
   <select id="list"></select>
   <button id="mode">أبيض / أسود</button>
@@ -30,7 +39,16 @@
     <button id="zoomIn">+</button>
   </div>
 </header>
-<div id="book">المكتبة فارغة. أضيفي كتابًا بصيغة txt أو pdf لتبدأ.</div>
+
+<div id="catalog">
+  <div class="tools">
+    <input type="search" id="search" placeholder="ابحثي عن كتاب...">
+    <select id="cat"><option value="">كل الأقسام</option></select>
+  </div>
+  <div id="catMsg"></div>
+  <div id="cards"></div>
+</div>
+<div id="book"></div>
 <div id="pdfWrap"><canvas id="canvas"></canvas></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -42,7 +60,11 @@
   const canvas = document.getElementById("canvas");
   const pageInput = document.getElementById("pageNum");
   const pageCount = document.getElementById("pageCount");
-  const EMPTY_MSG = "المكتبة فارغة. أضيفي كتابًا بصيغة txt أو pdf لتبدأ.";
+  const catalogEl = document.getElementById("catalog");
+  const cardsEl = document.getElementById("cards");
+  const searchEl = document.getElementById("search");
+  const catSel = document.getElementById("cat");
+  const catMsg = document.getElementById("catMsg");
 
   let currentId = null;
   let ready = false;
@@ -51,10 +73,9 @@
   let zoom = Number(localStorage.getItem("zoom")) || 1;
   let rendering = false;
   let pendingPage = false;
+  let catalog = [];
 
-  // إعداد مكتبة PDF
-  if (window.pdfjsLib) 
-    if (window.pdfjsLib) {
+  if (window.pdfjsLib) {
     pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
   }
 
@@ -88,6 +109,114 @@
     pdfWrap.style.display = isPdf ? "block" : "none";
     pdfBar.style.display = isPdf ? "flex" : "none";
   }
+
+  // ===== الكتالوج =====
+  function showCatalog() {
+    catalogEl.style.display = "block";
+    book.style.display = "none";
+    pdfWrap.style.display = "none";
+    pdfBar.style.display = "none";
+    window.scrollTo(0, 0);
+    renderCatalog();
+  }
+
+  async function loadCatalog() {
+    try {
+      const res = await fetch("catalog.json", { cache: "no-cache" });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      catalog = await res.json();
+      localStorage.setItem("catalog", JSON.stringify(catalog));
+      catMsg.textContent = "";
+    } catch (err) {
+      const saved = localStorage.getItem("catalog");
+      if (saved) {
+        catalog = JSON.parse(saved);
+        catMsg.textContent = "تعذر تحديث القائمة، وهذه آخر نسخة محفوظة.";
+      } else {
+        catalog = [];
+        catMsg.textContent = "تعذر تحميل قائمة الكتب. افتحي التطبيق من رابط الموقع وتأكدي من الإنترنت.";
+      }
+    }
+    fillCategories();
+    if (catalogEl.style.display === "block") renderCatalog();
+  }
+
+  function fillCategories() {
+    const cats = [...new Set(catalog.map((b) => b.category).filter(Boolean))];
+    catSel.innerHTML = '<option value="">كل الأقسام</option>';
+    for (const c of cats) {
+      const o = document.createElement("option");
+      o.value = c;
+      o.textContent = c;
+      catSel.appendChild(o);
+    }
+  }
+
+  async function renderCatalog() {
+    const have = new Set((await getAll()).map((b) => b.id));
+    const q = searchEl.value.trim().toLowerCase();
+    const cat = catSel.value;
+    cardsEl.innerHTML = "";
+    const items = catalog.filter((b) =>
+      (!cat || b.category === cat) &&
+      (!q || (b.title + " " + (b.author || "")).toLowerCase().includes(q))
+    );
+    if (!items.length) {
+      if (catalog.length) cardsEl.textContent = "لا توجد نتائج.";
+      return;
+    }
+    for (const b of items) {
+      const card = document.createElement("div");
+      card.className = "card";
+      const info = document.createElement("div");
+      const h = document.createElement("h3");
+      h.textContent = b.title;
+      const s = document.createElement("small");
+      s.textContent = [b.author, b.category].filter(Boolean).join(" • ");
+      info.append(h, s);
+      const btn = document.createElement("button");
+      if (have.has(b.id)) {
+        btn.textContent = "فتح";
+        btn.onclick = () => openBook(b.id);
+      } else {
+        btn.textContent = "تحميل";
+        btn.onclick = () => downloadBook(b, btn);
+      }
+      card.append(info, btn);
+      cardsEl.appendChild(card);
+    }
+  }
+
+  async function downloadBook(b, btn) {
+    btn.disabled = true;
+    btn.textContent = "جاري التحميل...";
+    try {
+      const res = await fetch(encodeURI(b.file));
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const isPdf = b.file.toLowerCase().endsWith(".pdf");
+      const rec = { id: b.id, name: b.title, type: isPdf ? "pdf" : "text" };
+      if (isPdf) rec.data = await res.arrayBuffer();
+      else rec.text = await res.text();
+      await saveBook(rec);
+      currentId = b.id;
+      await refreshList();
+      await openBook(b.id);
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = "تحميل";
+      alert("تعذر تحميل الكتاب: " + err.message);
+    }
+  }
+
+  searchEl.addEventListener("input", renderCatalog);
+  catSel.addEventListener("change", renderCatalog);
+  document.getElementById("libBtn").addEventListener("click", () => {
+    if (catalogEl.style.display === "block") {
+      if (list.value) openBook(list.value);
+    } else {
+      showCatalog();
+    }
+  });
 
   // ===== عرض صفحة PDF =====
   async function goToPage(n) {
@@ -133,6 +262,7 @@
     ready = false;
     const b = await getBook(id);
     if (!b) return;
+    catalogEl.style.display = "none";
     currentId = id;
     localStorage.setItem("current", id);
     list.value = id;
@@ -147,11 +277,9 @@
       showMode("pdf");
       try {
         pdfDoc = await pdfjsLib.getDocument({ data: new Uint8Array(b.data.slice(0)), disableFontFace: true }).promise;
-        
       } catch (err) {
         showMode("text");
         book.textContent = "تعذر فتح هذا الملف: " + err.message;
-        
         return;
       }
       pageCount.textContent = pdfDoc.numPages;
@@ -166,7 +294,7 @@
     }
   }
 
-  // ===== إضافة كتب =====
+  // ===== إضافة كتب من جهازك =====
   document.getElementById("file").addEventListener("change", async (e) => {
     const files = Array.from(e.target.files);
     let lastId = null;
@@ -199,12 +327,8 @@
     currentId = null;
     pdfDoc = null;
     await refreshList();
-    if (list.value) {
-      await openBook(list.value);
-    } else {
-      showMode("text");
-      book.textContent = EMPTY_MSG;
-    }
+    if (list.value) await openBook(list.value);
+    else showCatalog();
   });
 
   // ===== أزرار PDF =====
@@ -243,10 +367,10 @@
     }
     const last = localStorage.getItem("current");
     if (last) currentId = last;
+    loadCatalog();
     await refreshList();
-    if (list.value) {
-      await openBook(list.value);
-    }
+    if (list.value) await openBook(list.value);
+    else showCatalog();
   })();
 </script>
 </body>

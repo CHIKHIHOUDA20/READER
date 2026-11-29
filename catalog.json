@@ -1,0 +1,16 @@
+[
+  {
+    "id": "test1",
+    "title": "كتاب تجريبي الأول",
+    "author": "أنا",
+    "category": "تجارب",
+    "file": "books/test1.pdf"
+  },
+  {
+    "id": "test2",
+    "title": "كتاب تجريبي الثاني",
+    "author": "أنا",
+    "category": "تجارب",
+    "file": "books/test2.pdf"
+  }
+]
