@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>قارئ الكتب</title>
+<<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f3a5f">
+<link rel="icon" href="icon-192.png">
 <style>
   body { font-family: Tahoma, sans-serif; margin: 0; background: #fff; color: #111; }
   body.dark { background: #111; color: #ddd; }
@@ -51,7 +53,7 @@
 <div id="book"></div>
 <div id="pdfWrap"><canvas id="canvas"></canvas></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="pdf.min.js"></script>
 <script>
   const book = document.getElementById("book");
   const list = document.getElementById("list");
@@ -75,9 +77,8 @@
   let pendingPage = false;
   let catalog = [];
 
-  if (window.pdfjsLib) {
-    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  }
+  if (window.pdfjsLib)
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "pdf.worker.min.js";
 
   // ===== تخزين الكتب =====
   function openDB() {
@@ -372,6 +373,11 @@
     if (list.value) await openBook(list.value);
     else showCatalog();
   })();
+</script>
+<script>
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js");
+  }
 </script>
 </body>
 </html>
