@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>قارئ الكتب</title>
+<style>
+  body { font-family: Tahoma, sans-serif; margin: 0; background: #fff; color: #111; }
+  body.dark { background: #111; color: #ddd; }
+  header { position: sticky; top: 0; background: inherit; padding: 12px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; border-bottom: 1px solid #888; }
+  #book { max-width: 700px; margin: 20px auto; padding: 0 16px; font-size: 20px; line-height: 2; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<header>
+  <input type="file" id="file" accept=".txt" multiple>
+  <select id="list"></select>
+  <button id="mode">أبيض / أسود</button>
+  <button id="del">حذف الكتاب</button>
+</header>
+<div id="book">المكتبة فارغة. أضيفي كتابًا بصيغة txt لتبدأ.</div>
+
+<script>
+  const book = document.getElementById("book");
+  const list = document.getElementById("list");
+  let currentId = null;
+  let ready = false;
+
+  // ===== تخزين الكتب (مكان يتسع لكتب كثيرة) =====
+  function openDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open("reader", 1);
+      req.onupgradeneeded = () => req.result.createObjectStore("books", { keyPath: "id" });
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  async function dbAction(mode, fn) {
+    const db = await openDB();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction("books", mode);
+      const req = fn(tx.objectStore("books"));
+      tx.oncomplete = () => resolve(req.result);
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+  const saveBook = (b) => dbAction("readwrite", (s) => s.put(b));
+  const getBook = (id) => dbAction("readonly", (s) => s.get(id));
+  const getAll = () => dbAction("readonly", (s) => s.getAll());
+  const removeBook = (id) => dbAction("readwrite", (s) => s.delete(id));
+
+  // ===== عرض القائمة وفتح الكتب =====
+  async function refreshList() {
+    const books = await getAll();
+    list.innerHTML = "";
+    for (const b of books) {
+      const opt = document.createElement("option");
+      opt.value = b.id;
+      opt.textContent = b.name;
+      list.appendChild(opt);
+    }
+    if (currentId) list.value = currentId;
+  }
+
+  async function openBook(id) {
+    ready = false;
+    const b = await getBook(id);
+    if (!b) return;
+    currentId = id;
+    localStorage.setItem("current", id);
+    list.value = id;
+    book.textContent = b.text;
+    window.scrollTo(0, Number(localStorage.getItem("pos:" + id)) || 0);
+    setTimeout(() => { ready = true; }, 100);
+  }
+
+  // ===== إضافة كتب =====
+  document.getElementById("file").addEventListener("change", async (e) => {
+    const files = Array.from(e.target.files);
+    let lastId = null;
+    for (const file of files) {
+      const text = await file.text();
+      await saveBook({ id: file.name, name: file.name, text: text });
+      lastId = file.name;
+    }
+    e.target.value = "";
+    if (lastId) {
+      currentId = lastId;
+      await refreshList();
+      await openBook(lastId);
+    }
+  });
+
+  // ===== اختيار كتاب من القائمة =====
+  list.addEventListener("change", () => openBook(list.value));
+
+  // ===== حذف الكتاب الحالي =====
+  document.getElementById("del").addEventListener("click", async () => {
+    if (!currentId) return;
+    if (!confirm("حذف هذا الكتاب من المكتبة؟")) return;
+    await removeBook(currentId);
+    localStorage.removeItem("pos:" + currentId);
+    localStorage.removeItem("current");
+    currentId = null;
+    await refreshList();
+    if (list.value) {
+      await openBook(list.value);
+    } else {
+      book.textContent = "المكتبة فارغة. أضيفي كتابًا بصيغة txt لتبدأ.";
+    }
+  });
+
+  // ===== الوضع الأبيض والأسود =====
+  document.getElementById("mode").addEventListener("click", () => {
+    document.body.classList.toggle("dark");
+    const isDark = document.body.classList.contains("dark");
+    localStorage.setItem("theme", isDark ? "dark" : "light");
+  });
+
+  // ===== حفظ مكان التوقف في كل كتاب =====
+  window.addEventListener("scroll", () => {
+    if (ready && currentId) {
+      localStorage.setItem("pos:" + currentId, window.scrollY);
+    }
+  });
+
+  // ===== عند فتح التطبيق =====
+  (async function init() {
+    if (localStorage.getItem("theme") === "dark") {
+      document.body.classList.add("dark");
+    }
+    const last = localStorage.getItem("current");
+    if (last) currentId = last;
+    await refreshList();
+    if (list.value) {
+      await openBook(list.value);
+    }
+  })();
+</script>
+</body>
+</html>
