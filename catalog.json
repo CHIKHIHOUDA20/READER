@@ -1,16 +1,20 @@
 [
   {
-    "id": "test1",
-    "title": "كتاب تجريبي الأول",
-    "author": "أنا",
-    "category": "تجارب",
-    "file": "books/test1.pdf"
+    "id": "growth3",
+    "title":"show your work",
+    "category": "كتب تطوير الذات",
+    "file": "books/growth.pdf"
   },
   {
-    "id": "test2",
-    "title": "كتاب تجريبي الثاني",
-    "author": "أنا",
-    "category": "تجارب",
-    "file": "books/test2.pdf"
+    "id": "growth2",
+    "title": "THE POWER OF HABIT",    
+    "category": "كتب تطوير الذات",
+    "file": "books/growth.pdf"
+  },
+  {
+    "id": "growth1",
+    "title": " MAKE YOUR BED",
+    "category": "كتب تطوير الذات",
+    "file": "books/growth.pdf"
   }
 ]
