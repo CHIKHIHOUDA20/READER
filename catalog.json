@@ -1,17 +1,5 @@
 [
   {
-    "id": "growth3",
-    "title":"show your work",
-    "category": "كتب تطوير الذات",
-    "file": "books/growth.pdf"
-  },
-  {
-    "id": "growth2",
-    "title": "THE POWER OF HABIT",    
-    "category": "كتب تطوير الذات",
-    "file": "books/growth.pdf"
-  },
-  {
     "id": "books/Make Your Bed ",
     "title": " MAKE YOUR BED",
     "category": "كتب تطوير الذات",
